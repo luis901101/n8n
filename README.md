@@ -4,12 +4,12 @@ A containerized n8n workflow automation platform configured to execute Dollar Co
 
 ## 📋 Table of Contents
 
-- [Overview](#overview)
-- [Prerequisites](#prerequisites)
-- [Configuration](#configuration)
-- [API Keys Setup](#api-keys-setup)
-- [Quick Start](#quick-start)
-- [Troubleshooting](#troubleshooting)
+- [Overview](#-overview)
+- [Prerequisites](#-prerequisites)
+- [Configuration](#️-configuration)
+- [API Keys Setup](#-api-keys-setup)
+- [Quick Start](#-quick-start)
+- [Troubleshooting](#-troubleshooting)
 
 ## 🎯 Overview
 
