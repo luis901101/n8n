@@ -40,17 +40,22 @@ BINANCE_API_KEY=your_binance_api_key
 BINANCE_SECRET_KEY=your_binance_secret_key
 BINANCE_API_BASE_URL=https://api.binance.com
 
+For testing, you can use the Binance Testnet:
+```env
+BINANCE_API_BASE_URL=https://testnet.binance.vision
+```
+
 # Telegram Configuration
 TELEGRAM_CHAT_ID=your_chat_id
 TELEGRAM_BOT_TOKEN=your_bot_token
 
 # n8n Configuration
+N8N_HOST=192.168.1.1
+N8N_PORT=5678
+N8N_PROTOCOL=https
 N8N_ENCRYPTION_KEY=your_encryption_key
-```
-
-For testing, you can use the Binance Testnet:
-```env
-BINANCE_API_BASE_URL=https://testnet.binance.vision
+GENERIC_TIMEZONE=UTC
+TZ=UTC
 ```
 
 ## 🔐 API Keys Setup
@@ -115,7 +120,7 @@ BINANCE_API_BASE_URL=https://testnet.binance.vision
 
 ### n8n Encryption Key
 
-Generate a secure encryption key:
+Generate a secure encryption key to be able to access n8n instance through https:
 
 ```bash
 # Generate random 32-character key
@@ -145,8 +150,20 @@ Use the output as your `N8N_ENCRYPTION_KEY`.
    ```
 
 3. **Access n8n**
-   - Open your browser to the configured URL
+   - Open your browser to https://N8N_HOST:N8N_PORT, for instance https://192.168.1.1:5678
+   - Register the first time
    - Login with your n8n credentials
+
+4. **Setup Telegram Credentials**
+   - From your n8n instance create a new Telegram API credential which will be used by the Telegram message node, for that you can use directly the token from your env, like `{{ $env.TELEGRAM_BOT_TOKEN }}`, ignore the n8n UI indicating undefined for the token.
+
+5. **Import Workflow**
+   - Download all the n8n workflows JSON files
+   - Import the workflows into your n8n instance
+
+6. **Configure Workflow**
+   - Open the btc-usdc-dca workflow and configure the Schedule Trigger with the interval/frequency you want
+   - Update the dca node to set the sourceAmount you want to invest
 
 ## 🔧 Troubleshooting
 
@@ -160,6 +177,9 @@ Use the output as your `N8N_ENCRYPTION_KEY`.
 | -2010 | NEW_ORDER_REJECTED | Verify account balance and trading permissions |
 | -1003 | Too many requests | Implement rate limiting in workflows |
 | -2015 | Invalid API key | Check API key is correct and active |
+| -2014 | API key format invalid | Verify API key is copied correctly without spaces |
+| -1022 | Signature for this request is not valid | Check API secret key is correct |
+|   0   | Service unavailable from a restricted location according to 'b. Eligibility' in https://www.binance.com/en/terms. | Update IP whitelist in Binance API settings |
 
 #### Telegram Issues
 
@@ -184,10 +204,12 @@ Use the output as your `N8N_ENCRYPTION_KEY`.
 
 **Trading cryptocurrencies involves substantial risk of loss. This software is provided for educational purposes only.**
 
+- **This is not investment advice** - Always do your own research (DYOR)
+- Test thoroughly with small amounts or testnet before using real funds
 - Understand the risks involved in cryptocurrency trading
 - Never invest more than you can afford to lose  
-- Test thoroughly with small amounts or testnet before using real funds
 - Consider consulting with a financial advisor
+- Past performance does not guarantee future results
 
 ---
 
