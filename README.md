@@ -1,4 +1,4 @@
-# n8n Docker Setup for Binance DCA (Dollar Cost Averaging)
+# n8n workflows for Binance DCA (Dollar Cost Averaging)
 
 A containerized n8n workflow automation platform configured to execute Dollar Cost Averaging strategies on Binance cryptocurrency exchange with Telegram notifications.
 
