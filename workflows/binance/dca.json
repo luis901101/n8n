@@ -1,0 +1,406 @@
+{
+  "name": "dca",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.action}}",
+              "operation": "notEqual",
+              "value2": "HOLD"
+            }
+          ]
+        }
+      },
+      "id": "ad12524b-bb69-4c23-b29f-f408d15814dd",
+      "name": "Should Execute Trade?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        336,
+        160
+      ],
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json;\n\n// Binance order parameters\nconst orderParams = {\n  side: data.action,\n  quoteOrderQty: data.amount,\n  symbol: data.symbol,\n  type: 'MARKET',\n  timestamp: Date.now(),\n  recvWindow: 30000\n};\n\nconsole.log('Order Calculation:', orderParams);\n\n// Generate query string for signature\nconst queryString = Object.entries(orderParams)\n  .map(([key, value]) => `${key}=${value}`)\n  .join('&');\n\nreturn [{\n  json: {\n    dcaParams: data,\n    orderParams,\n    queryString,    \n  }\n}];"
+      },
+      "id": "0c40c93c-a6d1-4cf8-b00c-35f2cb1e107f",
+      "name": "Prepare Order Parameters",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        -256
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Generate HMAC SHA256 signature for order\nconst crypto = require('crypto');\n\n// Check if environment variables are set\nif (!$env.BINANCE_SECRET_KEY) {\n  throw new Error('BINANCE_SECRET_KEY environment variable not set');\n}\n\nconst API_SECRET = $env.BINANCE_SECRET_KEY;\nconst queryString = $json.queryString;\nconsole.log('Order signature query string:', queryString);\n\nconst signature = crypto.createHmac('sha256', API_SECRET)\n  .update(queryString)\n  .digest('hex');\n\nconsole.log('Generated order signature:', signature);\n\nreturn [{\n  json: {\n    dcaParams: $json.dcaParams,\n    orderParams: {\n      ...$json.orderParams,\n      signature\n    }\n  }\n}];"
+      },
+      "id": "32c2c388-0e2d-4ca7-ac46-ef2bf0e4c23c",
+      "name": "Sign Order",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        -256
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.BINANCE_API_BASE_URL }}/api/v3/order",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={\n  \"side\": \"{{ $json.orderParams.side }}\",\n  \"quoteOrderQty\": {{ $json.orderParams.quoteOrderQty }},\n  \"symbol\": \"{{ $json.orderParams.symbol }}\",\n  \"type\": \"{{ $json.orderParams.type }}\",  \n  \"timestamp\": {{ $json.orderParams.timestamp }},\n  \"recvWindow\": {{ $json.orderParams.recvWindow }},\n  \"signature\": \"{{ $json.orderParams.signature }}\"\n}",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={\n  \"X-MBX-APIKEY\": \"{{ $env.BINANCE_API_KEY }}\"\n}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "262fa2dd-6839-4e3e-b096-68db27d59388",
+      "name": "Execute Trade on Binance",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        -256
+      ],
+      "alwaysOutputData": false,
+      "notesInFlow": false,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{$env.TELEGRAM_CHAT_ID}}",
+        "text": "={{$json.formattedMessage}}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "84727dc8-4100-4c81-aa4a-5216c313b586",
+      "name": "Send Telegram Notification",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1840,
+        176
+      ],
+      "webhookId": "5115fdbc-adc2-4ad1-b4f4-34ae2818f018",
+      "credentials": {
+        "telegramApi": {
+          "id": "PKA1nvhC754BDuIM",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format DCA Alert Message\nconst workflowInput = $node['workflow-input'].json;\nconst data = $json;\nconst dcaParams = data.dcaParams;\nconst orderParams = data.orderParams;\nconst error = data.error;\n\n// Debug log to see what we're receiving\nconsole.log('🔍 Debug - Raw data received:', JSON.stringify(data, null, 2));\n\n// Format numbers with proper decimals\nconst formatNumber = (num, decimals = 6) => {\n  if (num === null || num === undefined || num === '' || isNaN(num)) return 'None';\n  return new Intl.NumberFormat(\"en-US\", {\n  minimumFractionDigits: 0,\n  maximumFractionDigits: decimals\n}).format(num);\n};\n\nreturn {\n  formattedMessage: `❌ *DCA Execution Failed*\n\n❗️ Error status: ${error.status}\n❗️ Error code: ${error.code}\n❗️ Error message: ${error.message}\n\n💰 ${workflowInput.targetSymbol} Price: $${formatNumber(dcaParams.targetPrice)}\n🎯 Action: ${dcaParams.action || 'None'}\n💵 ${workflowInput.sourceSymbol} amount: $${formatNumber(dcaParams.amount)}\n💲 ${workflowInput.sourceSymbol} available: $${formatNumber(dcaParams.amountAvailable)}\n⏰ Time: ${new Date(orderParams.timestamp).toLocaleString('ES')}\n`\n};\n"
+      },
+      "id": "fbcbb388-2f6d-43c2-9cb0-a1b5cb02ab10",
+      "name": "Format Error Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format DCA Alert Message\nconst workflowInput = $node['workflow-input'].json;\nconst dcaParams = $json;\n\n// Debug log to see what we're receiving\nconsole.log('🔍 Debug - Raw data received:', JSON.stringify(dcaParams, null, 2));\n\n// Format numbers with proper decimals\nconst formatNumber = (num, decimals = 6) => {\n  if (num === null || num === undefined || num === '' || isNaN(num)) return 'None';\n  return new Intl.NumberFormat(\"en-US\", {\n  minimumFractionDigits: 0,\n  maximumFractionDigits: decimals\n}).format(num);\n};\n\nreturn {\n  formattedMessage: `🤚 *DCA On Hold*\n\n💰 ${workflowInput.targetSymbol} Price: $${formatNumber(dcaParams.targetPrice)}\n🎯 Action: ${dcaParams.action || 'None'}\n💵 ${workflowInput.sourceSymbol} amount: $${formatNumber(dcaParams.amount)}\n💲 ${workflowInput.sourceSymbol} available: $${formatNumber(dcaParams.amountAvailable)}\n⏰ Time: ${new Date().toLocaleString('ES')}`\n};"
+      },
+      "id": "6fa03666-ca5f-47fb-b0f1-0c7bfece97b9",
+      "name": "Format Hold Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format DCA Alert Message\nconst workflowInput = $node['workflow-input'].json;\nconst data = $json;\nconst orderFills = data.fills[0];\nconst dcaParams = $node[\"Sign Order\"].json.dcaParams;\n  \n\n// Debug log to see what we're receiving\nconsole.log('🔍 Debug - Raw data received:', JSON.stringify(data, null, 2));\n\n// Format numbers with proper decimals\nconst formatNumber = (num, decimals = 6) => {\n  if (num === null || num === undefined || num === '' || isNaN(num)) return 'None';\n  return new Intl.NumberFormat(\"en-US\", {\n  minimumFractionDigits: 0,\n  maximumFractionDigits: decimals\n}).format(num);\n};\n\nreturn {\n  formattedMessage: `✅ *DCA Executed Successfully*\n\n📊 Status: ${data.status}\n🏪 Type: ${data.type}\n\n💰 ${workflowInput.targetSymbol} Price: $${formatNumber(orderFills.price)}\n🤑 Order quantity: ${formatNumber(orderFills.qty)} BTC\n💸 Order commission: ${formatNumber(orderFills.commission)} ${orderFills.commissionAsset}\n🎯 Action: ${data.side || 'None'}\n💵 ${workflowInput.sourceSymbol} amount: $${formatNumber(data.origQuoteOrderQty)}\n💲 ${workflowInput.sourceSymbol} available: $${formatNumber(dcaParams.amountAvailable - data.origQuoteOrderQty)}\n⏰ Time: ${new Date(data.transactTime).toLocaleString('ES')}\n`\n};"
+      },
+      "id": "c4225a46-c4c9-4d87-b42d-ebdda69297b9",
+      "name": "Format Success Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1488,
+        -272
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "qhGDV6b3XcjmL6Bc",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/qhGDV6b3XcjmL6Bc",
+          "cachedResultName": "get-balance-on-spot"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "symbol": "={{ $('workflow-input').item.json.sourceSymbol }}",
+            "amount": "={{ $('workflow-input').item.json.sourceAmount }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "symbol",
+              "displayName": "symbol",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -192,
+        160
+      ],
+      "id": "6fcaff96-c2fc-4de0-8ccd-0d0ce94428b2",
+      "name": "get-balance-on-spot"
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BINANCE_API_BASE_URL }}/api/v3/klines?symbol=BTCUSDC&interval=1d&limit=20",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "4c64a471-86a6-4a1e-828c-ee73197fb26a",
+      "name": "get-btc-20-day-ma",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        -736,
+        -112
+      ],
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const workflowInput = $node['workflow-input'].json;\nconst targetPrice = $node[\"get-price\"].json.price;\nlet amountAvailable = $json.amountAvailable\nconst amount = $json.amount; // TODO: recalculate this value depending on the current Price and the avg buy price. If currentPrice < avgBuyPrice, then increase amount, otherwise decrease\n\nreturn result = {  \n  action: 'BUY',\n  amount: amount,\n  symbol: `${workflowInput.targetSymbol}${workflowInput.sourceSymbol}`,\n  targetPrice: targetPrice,\n  amountAvailable: amountAvailable  \n};\n"
+      },
+      "id": "685ae862-ab70-4bc7-aecb-0f64582aca8f",
+      "name": "dca-logic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"targetSymbol\": \"BTC\",\n  \"sourceSymbol\": \"USDC\",\n  \"sourceAmount\": 10\n}"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -736,
+        160
+      ],
+      "id": "4532fb27-6baf-49b4-8baa-407ccab49632",
+      "name": "workflow-input"
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BINANCE_API_BASE_URL }}/api/v3/ticker/price?symbol={{$json.targetSymbol}}{{$json.sourceSymbol}}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "58ddc7e1-6667-429a-a1b4-0f8ee6cfb9be",
+      "name": "get-price",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        -464,
+        160
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Should Execute Trade?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Order Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Hold Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Order Parameters": {
+      "main": [
+        [
+          {
+            "node": "Sign Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Order": {
+      "main": [
+        [
+          {
+            "node": "Execute Trade on Binance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Trade on Binance": {
+      "main": [
+        [
+          {
+            "node": "Format Success Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Message": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Hold Message": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Success Message": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get-balance-on-spot": {
+      "main": [
+        [
+          {
+            "node": "dca-logic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get-btc-20-day-ma": {
+      "main": [
+        []
+      ]
+    },
+    "dca-logic": {
+      "main": [
+        [
+          {
+            "node": "Should Execute Trade?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "workflow-input": {
+      "main": [
+        [
+          {
+            "node": "get-price",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get-price": {
+      "main": [
+        [
+          {
+            "node": "get-balance-on-spot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "f604f3f1-c327-4f55-abc5-50c5422e95b4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2931c2abcfad5c1ede207cfb8627f621862acffafbc100826f1c6e837a6470eb"
+  },
+  "id": "9Vv6fuCH1BIlYnX0",
+  "tags": []
+}

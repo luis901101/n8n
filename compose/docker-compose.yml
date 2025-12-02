@@ -1,0 +1,33 @@
+services:
+  n8n:
+    image: n8nio/n8n:1.122.2-arm64
+    restart: unless-stopped
+    ports:
+      # Expose n8n on port 5678 to your LAN
+      # If you want it only on localhost, change to "127.0.0.1:5678:5678"
+      - "5678:5678"
+    environment:
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_HOST=10.0.0.100
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+      - N8N_SSL_CERT=/certs/n8n.crt
+      - N8N_SSL_KEY=/certs/n8n.key
+      - N8N_RUNNERS_ENABLED=true
+      - NODE_ENV=production
+      - WEBHOOK_URL=https://10.0.0.100:5678/
+      - GENERIC_TIMEZONE=Europe/Lisbon
+      - TZ=Europe/Lisbon
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto,https,url
+      # DCA Bot Environment Variables (from .env file)
+      - BINANCE_API_KEY=${BINANCE_API_KEY}
+      - BINANCE_SECRET_KEY=${BINANCE_SECRET_KEY}
+      - BINANCE_API_BASE_URL=${BINANCE_API_BASE_URL}
+      - GOOGLE_SHEET_ID=${GOOGLE_SHEET_ID}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
+
+    volumes:
+      - ../volumes/n8n_data:/home/node/.n8n
+      - ../volumes/files:/files
+      - ../volumes/certs:/certs:ro
