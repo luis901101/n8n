@@ -50,6 +50,7 @@ TELEGRAM_CHAT_ID=your_chat_id
 TELEGRAM_BOT_TOKEN=your_bot_token
 
 # n8n Configuration
+```env
 N8N_HOST=192.168.1.1
 N8N_PORT=5678
 N8N_PROTOCOL=https
@@ -135,7 +136,7 @@ Use the output as your `N8N_ENCRYPTION_KEY`.
 
 1. **Setup Environment**
    ```bash
-   cd /Users/krrigan/docker/n8n
+   cd /Users/user/docker/n8n
    cp compose/.env.example compose/.env
    # Edit compose/.env with your API keys
    ```
