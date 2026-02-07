@@ -34,7 +34,9 @@
           "value": {
             "targetSymbol": "BTC",
             "sourceSymbol": "USDC",
-            "sourceAmount": 10
+            "sourceAmount": 12,
+            "onlyIfPriceBelowAvgPrice": true,
+            "avgPriceFrom": "2026-01-29T18:48:55.496Z"
           },
           "matchingColumns": [],
           "schema": [
@@ -64,6 +66,26 @@
               "display": true,
               "canBeUsedToMatch": true,
               "type": "number"
+            },
+            {
+              "id": "onlyIfPriceBelowAvgPrice",
+              "displayName": "onlyIfPriceBelowAvgPrice",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            },
+            {
+              "id": "avgPriceFrom",
+              "displayName": "avgPriceFrom",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
             }
           ],
           "attemptToConvertTypes": false,
@@ -102,7 +124,7 @@
     "availableInMCP": false,
     "errorWorkflow": "zQvR5xYDq5WGHAWi"
   },
-  "versionId": "e63dd713-7118-49c3-a300-d7ab65153579",
+  "versionId": "1e39f1ca-6641-478a-b1e9-d77590647e2e",
   "meta": {
     "instanceId": "2931c2abcfad5c1ede207cfb8627f621862acffafbc100826f1c6e837a6470eb"
   },

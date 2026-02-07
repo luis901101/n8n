@@ -1,0 +1,57 @@
+{
+  "name": "get-avg-price",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"targetSymbol\": \"BTC\",\n  \"sourceSymbol\": \"USDC\",\n  \"startTime\": \"2026-01-29T18:48:55.496Z\"\n}"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -416,
+        -64
+      ],
+      "id": "fe2b1b09-8c45-4d4d-af38-9fcbcacf8ed7",
+      "name": "workflow-input"
+    },
+    {
+      "parameters": {
+        "jsCode": "const targetSymbol = $node[\"workflow-input\"].json.targetSymbol;\nconst sourceSymbol = $node[\"workflow-input\"].json.sourceSymbol;\nconst symbol = `${targetSymbol}${sourceSymbol}`;\nconst startTimeZonedDateTime = $node[\"workflow-input\"].json.startTime;\n\nconst crypto = require('crypto');\n// Make API call using Node.js built-in https module\nconst https = require('https');\nconst url = require('url');\n\n// Check environment variables\nif (!$env.BINANCE_API_KEY || !$env.BINANCE_SECRET_KEY) {\n  throw new Error('BINANCE_API_KEY and BINANCE_SECRET_KEY environment variables must be set');\n}\n\n// Set credentials (from environment)\nconst API_KEY = $env.BINANCE_API_KEY;\nconst API_SECRET = $env.BINANCE_SECRET_KEY;\n\n\ntry {\n  let results = [];\n  let totalQty = 0;\n  let totalQuoteQty = 0;\n  let startTime = new Date(startTimeZonedDateTime).getTime();  \n  \n  const limit = 1000; // Binance max limit per request\n  \n  do {\n      // Generate fresh timestamp (important!)\n    const TIMESTAMP = Date.now();\n    console.log('Timestamp:', TIMESTAMP);\n\n    // Create query string\n    const QUERY = `symbol=${symbol}&startTime=${startTime}&limit=${limit}&recvWindow=5000&timestamp=${TIMESTAMP}`;\n    console.log('Query:', QUERY);\n\n    // Generate signature (exact same as bash script)\n    const SIGNATURE = crypto.createHmac('sha256', API_SECRET)\n      .update(QUERY)\n      .digest('hex');\n    console.log('Signature:', SIGNATURE);\n\n    // Construct final URL\n    const finalUrl = `${$env.BINANCE_API_BASE_URL}/api/v3/myTrades?${QUERY}&signature=${SIGNATURE}`;\n    console.log('Final URL:', finalUrl);\n\n    const parsedUrl = url.parse(finalUrl);\n    \n    // Create promise-based HTTPS request\n    const response = await new Promise((resolve, reject) => {\n      const options = {\n        hostname: parsedUrl.hostname,\n        path: parsedUrl.path,\n        method: 'GET',\n        headers: {\n          'X-MBX-APIKEY': API_KEY,\n          'Content-Type': 'application/json'\n        },\n        timeout: 10000\n      };\n      \n      const req = https.request(options, (res) => {\n        let data = '';\n        \n        res.on('data', (chunk) => {\n          data += chunk;\n        });\n        \n        res.on('end', () => {\n          try {\n            const jsonData = JSON.parse(data);\n            if (res.statusCode >= 200 && res.statusCode < 300) {\n              resolve(jsonData);\n            } else {\n              reject(new Error(`HTTP ${res.statusCode}: ${JSON.stringify(jsonData)}`));\n            }\n          } catch (parseError) {\n            reject(new Error(`Failed to parse response: ${data}`));\n          }\n        });\n      });\n      \n      req.on('error', (error) => {\n        reject(error);\n      });\n      \n      req.on('timeout', () => {\n        req.destroy();\n        reject(new Error('Request timeout'));\n      });\n      \n      req.end();\n    });\n\n    if(response && response.length > 0) {\n      results = response;\n      \n      // Calculate totals for buyer trades only\n      for (const trade of response) {\n        if (trade.isBuyer === true) {\n          totalQty += parseFloat(trade.qty);\n          totalQuoteQty += parseFloat(trade.quoteQty);\n        }\n      }\n      \n      // Update startTime to the last trade's time + 1ms for next page\n      startTime = results[results.length - 1].time + 1;\n    } else {\n      // Break if no results to prevent infinite loop\n      break;\n    }\n    \n  } while (results.length === limit);\n\n  // Calculate average price\n  const avgPrice = totalQty > 0 ? totalQuoteQty / totalQty : null;\n  \n  console.log('✅ Binance API Success!');\n  console.log('Total trades processed');\n  console.log('Average Price:', avgPrice);\n  console.log('Target Total (qty):', totalQty);\n  console.log('Source Total (quoteQty):', totalQuoteQty);\n \n  return {\n    json: {\n      avgPrice,\n      targetSymbol,\n      targetTotal: totalQty,\n      sourceSymbol,\n      sourceTotal: totalQuoteQty\n    }\n  };\n  \n} catch (error) {\n  console.error('❌ Binance API Error:', error.message);\n  throw error;\n}"
+      },
+      "id": "7b8774b3-d774-4341-b065-c42fb39a84cf",
+      "name": "Get Avg Price",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        -64
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "workflow-input": {
+      "main": [
+        [
+          {
+            "node": "Get Avg Price",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "05b59c2e-d8c7-4be8-a357-3392fc6d9034",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2931c2abcfad5c1ede207cfb8627f621862acffafbc100826f1c6e837a6470eb"
+  },
+  "id": "iYMeKoezdxGXpy0l",
+  "tags": []
+}

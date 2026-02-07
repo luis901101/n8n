@@ -89,16 +89,19 @@ TZ=UTC
 
 ### Binance Testnet (For Testing)
 
-1. **Access Testnet**
+1. **Optional Binance API docs** 
+   - [Documentation page](https://developers.binance.com/docs/binance-spot-api-docs)
+  
+2. **Access Testnet**
    - Go to [testnet.binance.vision](https://testnet.binance.vision)
    - Login with your GitHub account
 
-2. **Generate Test API Keys**
+3. **Generate Test API Keys**
    - Click "Generate HMAC_SHA256 Key"
    - Copy the API Key and Secret Key
    - Use `BINANCE_API_BASE_URL=https://testnet.binance.vision`
 
-3. **Get Test Funds**
+4. **Get Test Funds**
    - Use the testnet faucet to get test USDT/BTC for testing
 
 ### Telegram Bot Setup
